@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>For My Lady</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #07050a;
+      color: #f4eef2;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      touch-action: manipulation;
+    }
+
+    #bgVideo {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      transition: opacity 0.9s ease;
+      z-index: 1;
+    }
+    body.playing #bgVideo { opacity: 1; }
+    body.ended #bgVideo {
+      opacity: 0.24;
+      filter: blur(6px);
+      transition: opacity 1.4s ease, filter 1.4s ease;
+    }
+
+    .scrim {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(10, 6, 15, 0.15), rgba(7, 5, 10, 0.85));
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    #intro {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: radial-gradient(circle at center, #1b1122 0%, #07050a 75%);
+      transition: opacity 0.9s ease, visibility 0.9s ease;
+    }
+    #intro.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+    #tapBtn {
+      padding: 16px 32px;
+      border-radius: 999px;
+      border: 1px solid rgba(235, 196, 212, 0.45);
+      background: rgba(24, 15, 30, 0.82);
+      color: #f8f2f5;
+      font-size: 1rem;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      box-shadow: 0 0 28px rgba(130, 60, 95, 0.28);
+    }
+
+    #videoErr {
+      font-size: 0.84rem;
+      color: rgba(244, 238, 242, 0.72);
+      text-align: center;
+      max-width: 320px;
+      min-height: 1.2em;
+    }
+
+    #ending {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      text-align: center;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 1.3s ease, visibility 1.3s ease;
+    }
+    #ending.show { opacity: 1; visibility: visible; pointer-events: auto; }
+
+    #ending h1 {
+      font-size: clamp(1.45rem, 5.4vw, 2.05rem);
+      font-weight: 400;
+      line-height: 1.38;
+      max-width: 340px;
+      margin-bottom: 26px;
+      color: #f7f1f4;
+    }
+
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 100%;
+      max-width: 260px;
+    }
+
+    .btn {
+      display: block;
+      text-decoration: none;
+      padding: 13px 22px;
+      border-radius: 999px;
+      border: 1px solid rgba(244, 238, 242, 0.28);
+      background: rgba(24, 16, 30, 0.78);
+      color: #f4eef2;
+      font-size: 0.95rem;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+    }
+    .btn.primary {
+      border-color: rgba(226, 132, 164, 0.65);
+      background: rgba(88, 34, 62, 0.72);
+    }
+
+    #status {
+      margin-top: 16px;
+      font-size: 0.88rem;
+      color: rgba(244, 238, 242, 0.78);
+      min-height: 1.2em;
+    }
+
+    #replay {
+      margin-top: 18px;
+      background: none;
+      border: none;
+      color: rgba(244, 238, 242, 0.52);
+      font-size: 0.8rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <video id="bgVideo" src="video.mp4" playsinline webkit-playsinline preload="auto"></video>
+  <div class="scrim"></div>
+
+  <div id="intro">
+    <button id="tapBtn" type="button">My lady, please tap it</button>
+    <p id="videoErr"></p>
+  </div>
+
+  <div id="ending">
+    <h1>Are you gonna leave me now?</h1>
+    <div class="actions">
+      <a id="satyajeetReply" class="btn primary" href="#" target="_blank" rel="noopener">Let's talk</a>
+      <button id="copyReply" class="btn" type="button">Copy message for Satyajeet</button>
+    </div>
+    <p id="status"></p>
+    <button id="replay" type="button">Replay</button>
+  </div>
+
+  <script>
+    const SATYAJEET_WHATSAPP = "919263579225";
+    const REPLY_TEXT = "Hey Satyajeet, I watched what you made. Can we talk?";
+
+    const video = document.getElementById("bgVideo");
+    const intro = document.getElementById("intro");
+    const tapBtn = document.getElementById("tapBtn");
+    const videoErr = document.getElementById("videoErr");
+    const ending = document.getElementById("ending");
+    const satyajeetReply = document.getElementById("satyajeetReply");
+    const copyReply = document.getElementById("copyReply");
+    const statusEl = document.getElementById("status");
+    const replay = document.getElementById("replay");
+
+    satyajeetReply.href = `https://wa.me/${SATYAJEET_WHATSAPP}?text=${encodeURIComponent(REPLY_TEXT)}`;
+
+    copyReply.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(REPLY_TEXT);
+        statusEl.textContent = 'Copied: "' + REPLY_TEXT + '"';
+      } catch {
+        statusEl.textContent = REPLY_TEXT;
+      }
+    });
+
+    video.addEventListener("error", () => {
+      videoErr.textContent = "video.mp4 could not play here. Re-encode it to H.264/AAC and upload to GitHub Pages.";
+    });
+
+    async function startVideo() {
+      ending.classList.remove("show");
+      document.body.classList.remove("ended");
+      statusEl.textContent = "";
+      videoErr.textContent = "";
+
+      video.currentTime = 0;
+      try {
+        video.muted = false;
+        await video.play();
+        document.body.classList.add("playing");
+        intro.classList.add("hidden");
+      } catch {
+        try {
+          video.muted = true;
+          await video.play();
+          document.body.classList.add("playing");
+          intro.classList.add("hidden");
+          statusEl.textContent = "Tap the video to unmute if needed.";
+        } catch {
+          videoErr.textContent = "Video couldn't start yet—check that video.mp4 is H.264 MP4 and hosted on GitHub Pages.";
+        }
+      }
+    }
+
+    video.addEventListener("ended", () => {
+      document.body.classList.add("ended");
+      ending.classList.add("show");
+    });
+
+    tapBtn.addEventListener("click", startVideo);
+    replay.addEventListener("click", startVideo);
+  </script>
+</body>
+</html>
